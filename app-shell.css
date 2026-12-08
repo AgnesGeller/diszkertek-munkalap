@@ -198,3 +198,37 @@ button{font-family:Arial,sans-serif}
 }
 #procurementTitle { color: #513c22; }
 @media print { #procurementView { display: none !important; } }
+
+.print-settlement .settlement-day { margin: 4mm 0 6mm; }
+.print-settlement .settlement-day h3 {
+  margin: 0 0 2mm;
+  padding: 2mm;
+  border-bottom: 1px solid #c9d4cb;
+  color: #315f37;
+  font: 700 14px Arial, sans-serif;
+}
+.print-settlement .settlement-work-title {
+  margin: 2mm 0;
+  overflow-wrap: anywhere;
+}
+.print-settlement .settlement-work-title span {
+  display: block;
+  color: #526358;
+  font-size: 12px;
+}
+.print-settlement .settlement-work table { table-layout: fixed; }
+.print-settlement .settlement-work th:first-child { width: 52%; }
+.print-settlement .settlement-work th:nth-child(2) { width: 23%; }
+.print-settlement .settlement-work td:first-child { overflow-wrap: anywhere; }
+@page settlement { size: A4; margin: 10mm 0; }
+@media print {
+  .print-settlement { page: settlement; padding-block: 4mm; }
+  .print-settlement .settlement-work :is(th, td) { padding-block: 2mm; }
+  .print-settlement footer { margin-top: 4mm; padding-top: 2mm; gap: 1mm; }
+  .print-settlement .settlement-day h3,
+  .print-settlement .settlement-work-title {
+    break-after: avoid;
+    break-inside: avoid;
+  }
+  .print-settlement .settlement-work thead { break-after: avoid; }
+}

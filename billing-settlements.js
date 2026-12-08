@@ -127,10 +127,71 @@ el('budgetForm').addEventListener('submit',async e=>{e.preventDefault();if(!allo
 el('budgetPriceList').addEventListener('input',e=>{const row=e.target.closest('[data-price]');if(!row)return;if(e.target.matches('[data-price-value]'))formatPriceField(e.target);priceEdits.set(row.dataset.price,{updated_at:prices.find(p=>p.code===row.dataset.price).updated_at,unit_price:priceValue(row.querySelector('[data-price-value]').value),confirmed:row.querySelector('[data-price-confirmed]').checked});});el('budgetPriceList').addEventListener('click',async e=>{const row=e.target.closest('[data-price]');if(!row)return;const p=prices.find(x=>x.code===row.dataset.price);try{if(e.target.closest('[data-remove-price]')){if(!confirm(`Törlöd: ${clean(p.label)}?`))return;const saved=await MunkalapDB.removeBillingPrice(p);prices=prices.map(x=>x.code===saved.code?saved:x);note('Tétel törölve.');}else if(e.target.closest('[data-save-price]')){const saved=await MunkalapDB.saveBillingPrice({...p,unit_price:BillingMath.decimal(priceValue(row.querySelector('[data-price-value]').value),2,100000000),confirmed:row.querySelector('[data-price-confirmed]').checked});prices=prices.map(x=>x.code===saved.code?saved:x);priceEdits.delete(saved.code);note('Egységár mentve.');}renderPrices();}catch(error){note(error.message,true);}});
 function info(){const sources=draft.source_snapshots||[],customer=customerDirectory.find(c=>c.id===draft.customer_id)||customerDirectory.find(c=>customerNameKey(c.fullName)===customerNameKey(draft.customer_name)),subtotal=BillingMath.total(draft.items);return{sources,customer,subtotal,discount:discount(),total:Math.max(0,subtotal-discount())};}
 function period(){const a=new Date(draft.period_start+'T12:00:00'),b=new Date(draft.period_end+'T12:00:00');return a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()?`${a.getFullYear()}. ${a.toLocaleDateString('hu-HU',{month:'long'})}`:`${formatHungarianDate(draft.period_start)} – ${formatHungarianDate(draft.period_end)}`;}
-function documentHtml(){const d=info(),addresses=[...new Set(d.sources.map(s=>s.address).filter(Boolean))],tasks=d.sources.map(s=>`<li><b>${escapeHTML(formatHungarianDate(s.date))}</b> – ${escapeHTML(String(s.data?.description||'Elvégzett munka'))}</li>`).join(''),rows=draft.items.map(i=>`<tr><td>${escapeHTML(clean(i.label))}</td><td>${escapeHTML(number(i.quantity))} ${escapeHTML(i.unit)}</td><td>${escapeHTML(money(BillingMath.total([i])))}</td></tr>`).join(''),location=addresses.length?`<p><small>Helyszín${addresses.length>1?'ek':''}</small><b>${escapeHTML(addresses.join(' · '))}</b></p>`:'',workSection=tasks?`<section><h2>Elvégzett munkák</h2><ul class="settlement-tasks">${tasks}</ul></section>`:'';el('printSettlement').innerHTML=`<header><img class="settlement-logo" src="official-logo.png" alt="Díszkertek"><div><span>ELSZÁMOLÁS</span><b>${escapeHTML(period())}</b></div></header><p class="settlement-intro">Ezúton küldjük a megjelölt időszakban elvégzett munkák elszámolását.</p><section class="settlement-customer"><p><small>Megrendelő</small><b>${escapeHTML(draft.customer_name)}</b></p>${location}</section>${workSection}<section><h2>Tételek</h2><table><thead><tr><th>Megnevezés</th><th>Mennyiség</th><th>Összeg</th></tr></thead><tbody>${rows}</tbody></table></section><div class="settlement-summary"><p><span>Munkák összesen</span><b>${escapeHTML(money(d.subtotal))}</b></p>${d.discount?`<p><span>Kedvezmény</span><b>− ${escapeHTML(money(d.discount))}</b></p>`:''}<p class="settlement-total"><span>Fizetendő összesen</span><b>${escapeHTML(money(d.total))}</b></p></div><footer><b>Köszönjük, hogy minket választott!</b><span>Díszkertek · www.diszkertek.hu · 06 70 634 9630 · info@diszkertek.hu</span></footer>`;const logo=document.querySelector('.brand-logo');if(logo?.currentSrc)el('printSettlement').querySelector('.settlement-logo').src=logo.currentSrc;el('printSettlement').hidden=false;}
+function documentHtml(){
+  const d=info(),addresses=[...new Set(d.sources.map(s=>s.address).filter(Boolean))];
+  const location=addresses.length?`<p><small>Helyszín${addresses.length>1?'ek':''}</small><b>${escapeHTML(addresses.join(' · '))}</b></p>`:'';
+  el('printSettlement').innerHTML=`<header><img class="settlement-logo" src="official-logo.png" alt="Díszkertek"><div><span>ELSZÁMOLÁS</span><b>${escapeHTML(period())}</b></div></header><p class="settlement-intro">Ezúton küldjük a megjelölt időszakban elvégzett munkák elszámolását.</p><section class="settlement-customer"><p><small>Megrendelő</small><b>${escapeHTML(draft.customer_name)}</b></p>${location}</section>${documentWorkHtml(d.sources,draft.items)}<div class="settlement-summary"><p><span>Munkák összesen</span><b>${escapeHTML(money(d.subtotal))}</b></p>${d.discount?`<p><span>Kedvezmény</span><b>− ${escapeHTML(money(d.discount))}</b></p>`:''}<p class="settlement-total"><span>Fizetendő összesen</span><b>${escapeHTML(money(d.total))}</b></p></div><footer><b>Köszönjük, hogy minket választott!</b><span>Díszkertek · www.diszkertek.hu · 06 70 634 9630 · info@diszkertek.hu</span></footer>`;
+  const logo=document.querySelector('.brand-logo');if(logo?.currentSrc)el('printSettlement').querySelector('.settlement-logo').src=logo.currentSrc;el('printSettlement').hidden=false;
+}
+function documentWorkHtml(sources,items){
+  const {days,extras}=groupWorkItems(sources,items);
+  const itemsTable=entries=>{
+    if(!entries.length)return '';
+    const rows=entries.map(i=>`<tr><td>${escapeHTML(clean(i.label))}</td><td>${escapeHTML(number(i.quantity))} ${escapeHTML(i.unit)}</td><td>${escapeHTML(money(BillingMath.total([i])))}</td></tr>`).join('');
+    return `<table><thead><tr><th>Megnevezés</th><th>Mennyiség</th><th>Összeg</th></tr></thead><tbody>${rows}</tbody></table>`;
+  };
+  const sections=[...days].map(([date,day])=>{
+    const worksheets=day.worksheets.map(({snapshot,items})=>{
+      const address=snapshot.address?`<span>${escapeHTML(snapshot.address)}</span>`:'';
+      return `<div class="settlement-work-title"><strong>${escapeHTML(String(snapshot.data?.description||'Elvégzett munka'))}</strong>${address}</div>${itemsTable(items)}`;
+    }).join('');
+    const shared=day.items.length&&day.worksheets.length>1?'<div class="settlement-work-title"><strong>A nap közös tételei</strong></div>':'';
+    return `<div class="settlement-day"><h3>${escapeHTML(formatHungarianDate(date))}</h3>${worksheets}${shared}${itemsTable(day.items)}</div>`;
+  }).join('');
+  return (sections?`<section class="settlement-work"><h2>Elvégzett munkák</h2>${sections}</section>`:'')
+    +(extras.length?`<section class="settlement-work"><h2>${days.size?'Kiegészítő tételek':'Tételek'}</h2>${itemsTable(extras)}</section>`:'');
+}
 async function refreshBeforeExport(){const loaded=await loadOfficeWorksheets(false);if(!loaded){note('A friss munkalapadatok nem ellenőrizhetők. Próbáld újra internetkapcsolattal.',true);return false;}if((draft.worksheet_ids||[]).some(id=>!worksheets.some(row=>row.id===id))){note('Az elszámolás egyik munkalapja már nem található. Nyisd meg újra az elszámolást.',true);return false;}const refreshed=refreshChangedWorksheets();if(!refreshed)return true;rememberDraft();renderDraft();note(`${refreshed} módosított munkalap alapján frissítettük az elszámolást. Ellenőrizd és mentsd el, ezután küldhető vagy nyomtatható.`,true);return false;}
 async function printDraft(){if(!draft?.updated_at){note('Előbb mentsd el az elszámolást.',true);return;}if(!await refreshBeforeExport())return;documentHtml();const logo=el('printSettlement').querySelector('img');if(!logo.complete)await Promise.race([new Promise(r=>{logo.onload=r;logo.onerror=r;}),new Promise(r=>setTimeout(r,3000))]);document.body.classList.add('print-budget');const old=document.title;document.title=`Elszámolás-${draft.customer_name}-${period()}`;const done=()=>{document.body.classList.remove('print-budget');el('printSettlement').hidden=true;document.title=old;};window.addEventListener('afterprint',done,{once:true});setTimeout(done,60000);window.print();}
-async function emailDraft(){if(!draft?.updated_at){note('Előbb mentsd el az elszámolást.',true);return;}if(!await refreshBeforeExport())return;const d=info(),recipient=String(d.customer?.email||'').trim(),greeting=String(d.customer?.contactName||draft.customer_name).trim(),tasks=d.sources.flatMap(s=>['',`${formatHungarianDate(s.date)} – ${s.data?.description||'Elvégzett munka'}`,`Helyszín: ${s.address||'—'}`]),items=draft.items.map(i=>`${clean(i.label)}: ${number(i.quantity)} ${i.unit} = ${money(BillingMath.total([i]))}`),subject=`Díszkertek – elszámolás – ${draft.customer_name} – ${period()}`,intro=`Ezúton küldjük a ${period()} időszakban elvégzett munkák elszámolását.`,workBlock=tasks.length?['','ELVÉGZETT MUNKÁK',...tasks]:[],body=[`Kedves ${greeting}!`,'',intro,...workBlock,'','TÉTELEK','',...items,'',`Munkák összesen: ${money(d.subtotal)}`,d.discount?`Kedvezmény: − ${money(d.discount)}`:'',`FIZETENDŐ ÖSSZESEN: ${money(d.total)}`,'','Köszönjük, hogy minket választott!','','Díszkertek','www.diszkertek.hu · 06 70 634 9630 · info@diszkertek.hu'].filter(v=>v!==false).join('\r\n'),isMobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);if(!isMobile){const gmail=`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(recipient)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,opened=window.open(gmail,'_blank');if(opened)opened.opener=null;else window.location.href=gmail;note('A Gmail levélíró ablaka megnyílt.');return;}try{await navigator.clipboard?.writeText(`Tárgy: ${subject}\r\n${recipient?`Címzett: ${recipient}\r\n`:''}\r\n${body}`);}catch(_){}if(navigator.share){try{await navigator.share({title:subject,text:body});note('Az elszámolást átadtuk a kiválasztott alkalmazásnak.');return;}catch(e){if(e?.name==='AbortError')return;}}window.location.href=`mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;}
+function groupWorkItems(sources,items){
+  const days=new Map(),byWorksheet=new Map(),extras=[];
+  for(const snapshot of [...sources].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')))){
+    if(!snapshot.date)continue;
+    if(!days.has(snapshot.date))days.set(snapshot.date,{worksheets:[],items:[]});
+    const worksheet={snapshot,items:[]};
+    days.get(snapshot.date).worksheets.push(worksheet);
+    if(snapshot.worksheetId)byWorksheet.set(snapshot.worksheetId,worksheet);
+  }
+  for(const item of items){
+    const target=byWorksheet.get(item.sourceWorksheetId)||days.get(item.sourceDate);
+    const singleDay=!item.sourceWorksheetId&&!item.sourceDate&&days.size===1?[...days.values()][0]:null;
+    const bucket=target||singleDay;
+    (bucket?bucket.items:extras).push(item);
+  }
+  return {days,extras};
+}
+function emailWorkLines(sources,items){
+  const {days,extras}=groupWorkItems(sources,items);
+  const itemLine=i=>`• ${clean(i.label)}: ${number(i.quantity)} ${i.unit} = ${money(BillingMath.total([i]))}`;
+  const lines=days.size?['','ELVÉGZETT MUNKÁK']:[];
+  for(const [date,day] of days){
+    lines.push('');
+    for(const [index,{snapshot,items}] of day.worksheets.entries()){
+      if(index)lines.push('');
+      const description=snapshot.data?.description||'Elvégzett munka';
+      lines.push(index?description:`${formatHungarianDate(date)} – ${description}`);
+      if(snapshot.address)lines.push(`Helyszín: ${snapshot.address}`);
+      lines.push(...items.map(itemLine));
+    }
+    if(day.items.length){
+      if(day.worksheets.length>1)lines.push('','A nap közös tételei');
+      lines.push(...day.items.map(itemLine));
+    }
+  }
+  if(extras.length)lines.push('',days.size?'KIEGÉSZÍTŐ TÉTELEK':'TÉTELEK',...extras.map(itemLine));
+  return lines;
+}
+async function emailDraft(){if(!draft?.updated_at){note('Előbb mentsd el az elszámolást.',true);return;}if(!await refreshBeforeExport())return;const d=info(),recipient=String(d.customer?.email||'').trim(),greeting=String(d.customer?.contactName||draft.customer_name).trim(),subject=`Díszkertek – elszámolás – ${draft.customer_name} – ${period()}`,intro=`Ezúton küldjük a ${period()} időszakban elvégzett munkák elszámolását.`,body=[`Kedves ${greeting}!`,'',intro,...emailWorkLines(d.sources,draft.items),'',`Munkák összesen: ${money(d.subtotal)}`,d.discount?`Kedvezmény: − ${money(d.discount)}`:'',`FIZETENDŐ ÖSSZESEN: ${money(d.total)}`,'','Köszönjük, hogy minket választott!','','Díszkertek','www.diszkertek.hu · 06 70 634 9630 · info@diszkertek.hu'].filter(v=>v!==false).join('\r\n'),isMobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);if(!isMobile){const gmail=`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(recipient)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,opened=window.open(gmail,'_blank');if(opened)opened.opener=null;else window.location.href=gmail;note('A Gmail levélíró ablaka megnyílt.');return;}try{await navigator.clipboard?.writeText(`Tárgy: ${subject}\r\n${recipient?`Címzett: ${recipient}\r\n`:''}\r\n${body}`);}catch(_){}if(navigator.share){try{await navigator.share({title:subject,text:body});note('Az elszámolást átadtuk a kiválasztott alkalmazásnak.');return;}catch(e){if(e?.name==='AbortError')return;}}window.location.href=`mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;}
 async function openFromStatistics(id){returnView='statistics';await setManagerView('budget',{skipHistory:true});return openSettlement(id);}
 async function openFromStatisticsWorksheet(id){returnView='statistics';await setManagerView('budget',{skipHistory:true});return open(id);}
 el('budgetPrint').addEventListener('click',printDraft);el('budgetEmail').addEventListener('click',emailDraft);window.addEventListener('beforeunload',e=>{if(hasUnsaved()&&allowed()){e.preventDefault();e.returnValue='';}});window.Billing={show,open,openSettlement,openFromStatistics,openFromStatisticsWorksheet,reset,canLeave,hasUnsaved,isEditing:()=>!!draft&&!el('budgetForm').hidden,back};
