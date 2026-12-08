@@ -220,9 +220,15 @@ button{font-family:Arial,sans-serif}
 .print-settlement .settlement-work th:first-child { width: 52%; }
 .print-settlement .settlement-work th:nth-child(2) { width: 23%; }
 .print-settlement .settlement-work td:first-child { overflow-wrap: anywhere; }
-@page settlement { size: A4; margin: 10mm 0; }
+/* A margóba a Chrome saját URL-láblécet tesz. A belső tér a dokumentumé. */
+@page settlement { size: A4; margin: 0; }
 @media print {
-  .print-settlement { page: settlement; padding-block: 4mm; }
+  .print-settlement {
+    page: settlement;
+    padding-block: 10mm;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
   .print-settlement .settlement-work :is(th, td) { padding-block: 2mm; }
   .print-settlement footer { margin-top: 4mm; padding-top: 2mm; gap: 1mm; }
   .print-settlement .settlement-day h3,
