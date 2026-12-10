@@ -1,4 +1,4 @@
--- Ideiglenes MUNKALAP-manager jogosultság Ferenc számára.
+-- A Munkalap vezetői hozzáférésének lejárati ellenőrzése.
 -- Más sémát és más alkalmazás adatait nem módosítja.
 
 begin;
@@ -24,18 +24,5 @@ as $$
       and (access_expires_at is null or access_expires_at > now())
   )
 $$;
-
-insert into munkalap.profiles (id, display_name, role, access_expires_at)
-select
-  id,
-  'Ferenc',
-  'manager',
-  created_at + interval '1 month'
-from auth.users
-where lower(email) = lower('ferenc@gmail.com')
-on conflict (id) do update
-set display_name = excluded.display_name,
-    role = excluded.role,
-    access_expires_at = excluded.access_expires_at;
 
 commit;

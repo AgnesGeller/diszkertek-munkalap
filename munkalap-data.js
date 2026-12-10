@@ -7,12 +7,11 @@
     "Ági": "agi@munkalap.diszkertek.hu",
     "Attila": "attila@munkalap.diszkertek.hu",
     "Bendegúz": "bendeguz@munkalap.diszkertek.hu",
-    "Ferenc": "ferenc@gmail.com",
     "Gábor": "gabor@munkalap.diszkertek.hu",
     "Márk": "mark@munkalap.diszkertek.hu",
     "Tamás": "tamas@munkalap.diszkertek.hu"
   };
-  const MANAGER_NAMES = ["Ági", "Ferenc", "Tamás"];
+  const MANAGER_NAMES = ["Ági", "Tamás"];
 
   const config = window.MUNKALAP_SUPABASE || {};
   const previewMode = ["localhost", "127.0.0.1"].includes(window.location.hostname)

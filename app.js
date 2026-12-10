@@ -1,12 +1,12 @@
 const EMAIL_ENDPOINT = "https://formsubmit.co/info@diszkertek.hu";
 const EMAIL_RECIPIENT = "info@diszkertek.hu";
 const STABLE_APP_URL = "https://agnesgeller.github.io/diszkertek-munkalap/";
-const APP_VERSION = "104";
+const APP_VERSION = "105";
 const QUEUE_KEY = "diszkertek-munkalap-send-queue-v1";
 const MANAGER_VIEW_KEY = "diszkertek-munkalap-manager-view-v1";
 const DESCRIPTION_HISTORY_KEY = "diszkertek-munkalap-description-history-v1";
 const DATABASE_FREE_LIMIT = 500 * 1024 * 1024;
-const LEADERS = ["Ádám", "Ági", "Attila", "Bendegúz", "Ferenc", "Gábor", "Márk", "Tamás"];
+const LEADERS = ["Ádám", "Ági", "Attila", "Bendegúz", "Gábor", "Márk", "Tamás"];
 const LOCAL_PREVIEW = Boolean(window.MunkalapDB?.previewMode);
 
 if (window.location.protocol === "file:") window.location.replace(STABLE_APP_URL);
